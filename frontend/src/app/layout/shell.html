@@ -1,0 +1,80 @@
+<div class="app-shell" [class.sidebar-abierto]="sidebarAbierto()">
+  <aside class="sidebar">
+    <div class="marca">
+      <span class="marca-logo"><i class="pi pi-home"></i></span>
+      <div class="marca-texto">
+        <strong>Reservas</strong>
+        <small>Choquequirao · Abancay</small>
+      </div>
+    </div>
+
+    <p class="nav-titulo">Menú principal</p>
+    <nav class="nav">
+      @for (item of visibles(); track item.ruta) {
+        <a
+          class="nav-item"
+          [routerLink]="item.ruta"
+          routerLinkActive="activo"
+          (click)="cerrarSidebar()"
+        >
+          <i [class]="item.icono + ' nav-icono'"></i>
+          <span>{{ item.etiqueta }}</span>
+          <i class="pi pi-chevron-right nav-flecha"></i>
+        </a>
+      }
+    </nav>
+
+    <div class="sidebar-pie">
+      <div class="usuario">
+        <p-avatar [label]="inicial()" shape="circle" size="large" styleClass="avatar-usuario" />
+        <div class="usuario-texto">
+          <strong>{{ auth.nombre }}</strong>
+          <small>{{ rolPrincipal() }}</small>
+        </div>
+      </div>
+      <p-button
+        label="Cerrar sesión"
+        icon="pi pi-sign-out"
+        severity="secondary"
+        [outlined]="true"
+        styleClass="btn-salir-prime"
+        (click)="salir()"
+      />
+    </div>
+  </aside>
+
+  <div class="contenido">
+    <header class="topbar">
+      <p-button
+        icon="pi pi-bars"
+        severity="secondary"
+        [text]="true"
+        styleClass="menu-btn-prime"
+        (click)="alternarSidebar()"
+        ariaLabel="Abrir menú"
+      />
+      <div class="topbar-titulo">
+        <span class="saludo">Hola, {{ auth.nombre }}</span>
+        <span class="fecha-hoy">{{ fechaHoy }}</span>
+      </div>
+      <p-tag
+        [value]="rolPrincipal()"
+        [severity]="severidadRol()"
+        icon="pi pi-shield"
+        styleClass="tag-rol"
+      />
+    </header>
+
+    <main class="pagina page-enter">
+      <router-outlet />
+    </main>
+  </div>
+
+  <button
+    type="button"
+    class="overlay-sidebar"
+    [class.visible]="sidebarAbierto()"
+    (click)="cerrarSidebar()"
+    aria-label="Cerrar menú"
+  ></button>
+</div>
