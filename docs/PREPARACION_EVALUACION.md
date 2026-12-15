@@ -470,3 +470,89 @@ añade `Authorization: Bearer <JWT>`, `loadingInterceptor`, `errorInterceptor` �
 `domain/enums/EstadoReserva.java`, `repository/HabitacionRepository.java`,
 `frontend/src/app/app.config.ts`, `core/api-generated/`, `core/services/`,
 `core/services/api-mappers.ts`, `core/facades/`, `core/interceptors/`.
+
+---
+
+## 🎯 Rúbrica de hoy — guion rápido (ejecución real 2026-12-15)
+
+Cifras verificadas hoy en esta máquina (K6 v2.4.0, stack Docker local). Para cada
+criterio: **qué mostrar → qué decir → pregunta probable**.
+
+### 1) K6: usuarios concurrentes con respuesta ≤ 3 s
+
+**Mostrar:** `docs/REPORTE_K6.md` §13 · scripts `k6/smoke/smoke.js`, `k6/load/load.js`,
+`k6/stress/stress.js`, helper `k6/helpers/auth.js` · JSON crudo `k6/results/*-20261215.json`.
+
+**Decir:**
+> "Cada usuario virtual (VU) representa un recepcionista: se autentica contra Keycloak
+> y consulta la API, con pausa entre peticiones. Corrí tres perfiles: smoke de
+> saneamiento (1 VU), load sostenido (5 VU por 7 minutos) y stress con rampa
+> 10→30→50 VU buscando el punto de quiebre. Resultado: a 50 usuarios concurrentes, el
+> p95 de la API es de 6 ms; incluso contando la emisión del token por iteración, el
+> p95 es 960 ms y el máximo 1368 ms — ninguna de las 16 208 peticiones pasó los
+> 3 segundos ni falló (0 %). Conclusión: el sistema soporta al menos 50 usuarios
+> concurrentes con respuesta ≤ 3 s; el cuello observable es Keycloak emitiendo
+> tokens, no la API de negocio."
+
+**Preguntas probables:**
+- *¿Qué es p95?* El 95 % de las peticiones respondió en ese tiempo o menos; el 5 % restante fue más lento (por eso también reporto el máximo).
+- *¿Por qué piden token en cada iteración?* Es el peor caso (stricto): la SPA real reutiliza el JWT ~5 minutos; aun así se cumple el ≤ 3 s.
+- *¿Encontraron el quiebre?* No dentro del rango probado (hasta 50 VU, 0 % errores); el siguiente paso sería extender la rampa a 100+ VU.
+- *¿Entorno?* Local con Docker Compose (misma máquina ejecuta K6 y el stack); válido como evidencia relativa, no como benchmark de producción.
+
+### 2) Primer prototipo funcional: validaciones de lógica y datos (core)
+
+**Mostrar (en vivo, `http://localhost:4200`):** crear una reserva y otra solapada en
+la misma habitación/fechas → **409** con habitaciones libres sugeridas; check-in →
+habitación `OCUPADA`; check-out → habitación `LIMPIEZA`; DNI duplicado → error;
+con `recepcionista` no existe el módulo Reportes (403 en API).
+
+**Decir:**
+> "Las validaciones están en tres niveles. En base de datos: DNI único y claves
+> foráneas. En la capa de servicio (el core): RN01 anti-solapamiento con Criteria y
+> bloqueo pesimista de la habitación dentro de la transacción —si hay cruce,
+> HTTP 409 con las habitaciones libres—; RN02 con check-out automático a LIMPIEZA;
+> máquina de estados (solo se confirma desde PENDIENTE_PAGO, solo se hace check-in
+> desde CONFIRMADA, solo se cancelan reservas vivas); validación de fechas
+> (salida mayor que entrada, máx. 365 noches) y tarifa congelada al reservar. En la
+> API: DTOs con Bean Validation y errores RFC 7807 (`ProblemDetail`). El frontend
+> espeja esas reglas con formularios reactivos. Backend: 127 tests; frontend: 204."
+
+**Pregunta probable:** *¿Qué pasa si dos recepcionistas reservan la misma habitación
+a la vez?* → El bloqueo pesimista `PESSIMISTIC_WRITE` + `@Transactional` serializa
+la creación sobre esa habitación; la segunda transacción ve el cruce y recibe 409.
+
+### 3) Historial de commits (funcionalidades pequeñas, bien descritas)
+
+**Mostrar:** `git log --oneline` y `git show --stat <hash>` de un par de commits.
+
+**Decir:**
+> "El historial está organizado por funcionalidad pequeña, con formato
+> `tipo(área): descripción`: una base de infraestructura (Docker/MariaDB/Keycloak),
+> el backend con las reglas RN01/RN02, la base del frontend (cliente posope/OpenAPI +
+> facades), el tema visual PrimeNG y luego un commit por panel (calendario, reservas,
+> habitaciones, huéspedes, reportes, dashboard), más K6 y documentación. Ningún
+> commit mezcla preocupaciones: cada mensaje describe la acción realizada y cada
+> cambio se puede revisar o revertir por separado. El `.env` con secretos está
+> excluido con `.gitignore`."
+
+**Pregunta probable:** *¿Por qué tantos commits?* → Revisión por funcionalidad,
+trazabilidad requisito↔código y rollback granular sin afectar el resto del sistema.
+
+### 4) Coverage > 80 % en SonarQube (backend y frontend)
+
+**Mostrar:** `http://localhost:9000/dashboard?id=choquequirao-backend` y
+`...?id=choquequirao-frontend` (login `admin` / `Admin123*`): Quality Gate en verde.
+
+**Decir:**
+> "El análisis se alimenta de la cobertura real de las pruebas: en backend,
+> `mvn test` genera el reporte JaCoCo (127 pruebas); en frontend,
+> `npm run test:coverage` genera el lcov (204 pruebas). Luego `sonar-scanner` en
+> cada proyecto. Resultado de hoy: backend — Quality Gate OK, cobertura 92,4 %
+> (líneas 94,3 %), 0 bugs/vulnerabilidades/smells. Frontend — Quality Gate OK,
+> cobertura global 94,2 % (líneas 95,7 %, ramas 91,6 %, código nuevo 88,8 %),
+> 0 issues. Ambas superan el 80 % exigido."
+
+**Preguntas probables:**
+- *¿Qué es un Quality Gate?* Un conjunto de condiciones (ratings del código nuevo en A, cobertura del código nuevo ≥ 80 %, duplicación < 3 %); si alguna falla, el Gate queda en ERROR.
+- *¿Por qué el frontend marcó ERROR en un primer escaneo?* El rediseño reciente agregó métodos nuevos sin pruebas (`new_coverage` 67,1 %); se agregaron pruebas para esos métodos y el tema de configuración se excluye igual que `app.config.ts`: re-escaneo → 88,8 % y Gate OK.
