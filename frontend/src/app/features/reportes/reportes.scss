@@ -1,0 +1,108 @@
+.btn-calcular {
+  margin-left: auto;
+}
+
+.resumen-periodo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 16px;
+  border-left: 1px dashed var(--border-strong);
+}
+
+.resumen-periodo strong {
+  font-size: 1.15rem;
+  color: var(--ink-soft);
+}
+
+.cargando-prime {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 52px 20px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+:host ::ng-deep .ocupacion-card .p-card-body {
+  display: block;
+}
+
+.ocupacion-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+  font-size: 0.95rem;
+}
+
+:host ::ng-deep .barra-ocupacion {
+  height: 14px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+:host ::ng-deep .barra-ocupacion .p-progressbar-value {
+  background: linear-gradient(90deg, #279786, #0f766e 55%, #f2b544);
+  border-radius: 999px;
+  transition: width 0.6s ease;
+}
+
+:host ::ng-deep .p-card-header {
+  padding: 18px 20px 4px;
+}
+
+.detalle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.detalle-head h2 {
+  font-size: 1.05rem;
+}
+
+.detalle-head .pista {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin-top: 2px;
+}
+
+.celda-persona {
+  flex-wrap: nowrap;
+}
+
+.total-pie {
+  color: var(--brand-dark);
+  font-size: 1.05rem;
+}
+
+.vacio-icono {
+  font-size: 2.4rem;
+  color: var(--border-strong);
+}
+
+.text-right {
+  text-align: right;
+}
+
+.font-bold {
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .btn-calcular {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .resumen-periodo {
+    border-left: 0;
+    border-top: 1px dashed var(--border-strong);
+    padding: 10px 0 0;
+  }
+}

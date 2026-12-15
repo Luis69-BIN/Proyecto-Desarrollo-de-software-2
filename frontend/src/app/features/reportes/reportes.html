@@ -1,0 +1,209 @@
+<div class="page-head">
+  <div>
+    <h1><i class="pi pi-file-pdf"></i>Reportes de ocupación</h1>
+    <p class="subtitulo">Indicadores de ocupación e ingresos por periodo. Solo administradores.</p>
+  </div>
+  <p-button
+    label="Descargar PDF"
+    icon="pi pi-download"
+    [loading]="descargando()"
+    [disabled]="!reporte()"
+    (click)="descargar()"
+  />
+</div>
+
+<p-card class="mb-2">
+  <div class="panel-filtros">
+    <div class="campo">
+      <label for="reporte-inicio">Fecha inicial</label>
+      <p-datepicker
+        inputId="reporte-inicio"
+        [ngModel]="inicioDate()"
+        (ngModelChange)="alCambiarInicio($event)"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+        styleClass="w-full"
+      />
+    </div>
+    <div class="campo">
+      <label for="reporte-fin">Fecha final</label>
+      <p-datepicker
+        inputId="reporte-fin"
+        [ngModel]="finDate()"
+        (ngModelChange)="alCambiarFin($event)"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+        styleClass="w-full"
+      />
+    </div>
+    <div class="resumen-periodo">
+      <span class="texto-muted texto-pequeno">Días del periodo</span>
+      <strong class="mono">{{ diasPeriodo() }}</strong>
+    </div>
+    <p-button
+      label="Calcular"
+      icon="pi pi-chart-bar"
+      [loading]="cargando()"
+      styleClass="btn-calcular"
+      (click)="calcular()"
+    />
+  </div>
+</p-card>
+
+@if (error()) {
+  <p-message severity="error" styleClass="w-full mb-2">
+    <span><strong>No se pudo generar el reporte.</strong> {{ error() }}</span>
+  </p-message>
+}
+
+@if (cargando()) {
+  <p-card>
+    <div class="cargando-prime">
+      <p-progressspinner strokeWidth="4" [style]="{ width: '42px', height: '42px' }" />
+      <span>Calculando ocupación e ingresos…</span>
+    </div>
+  </p-card>
+} @else if (reporte(); as reporte) {
+  <div class="kpi-grid">
+    <p-card class="kpi-card">
+      <div class="flex-row">
+        <span class="kpi-icono teal"><i class="pi pi-percentage"></i></span>
+        <div class="kpi-datos">
+          <span class="kpi-etiqueta">Ocupación</span>
+          <span class="kpi-valor">{{ reporte.porcentajeOcupacion.toFixed(1) }}%</span>
+          <span class="kpi-detalle">{{ reporte.nochesOcupadas }} / {{ reporte.nochesDisponibles }} noches</span>
+        </div>
+      </div>
+    </p-card>
+    <p-card class="kpi-card">
+      <div class="flex-row">
+        <span class="kpi-icono dorado"><i class="pi pi-wallet"></i></span>
+        <div class="kpi-datos">
+          <span class="kpi-etiqueta">Ingresos del periodo</span>
+          <span class="kpi-valor texto-dorado">S/ {{ reporte.ingresosTotales.toFixed(2) }}</span>
+        </div>
+      </div>
+    </p-card>
+    <p-card class="kpi-card">
+      <div class="flex-row">
+        <span class="kpi-icono azul"><i class="pi pi-home"></i></span>
+        <div class="kpi-datos">
+          <span class="kpi-etiqueta">Habitaciones</span>
+          <span class="kpi-valor">{{ reporte.totalHabitaciones }}</span>
+        </div>
+      </div>
+    </p-card>
+    <p-card class="kpi-card">
+      <div class="flex-row">
+        <span class="kpi-icono violeta"><i class="pi pi-moon"></i></span>
+        <div class="kpi-datos">
+          <span class="kpi-etiqueta">Noches ocupadas</span>
+          <span class="kpi-valor">{{ reporte.nochesOcupadas }} / {{ reporte.nochesDisponibles }}</span>
+        </div>
+      </div>
+    </p-card>
+  </div>
+
+  <p-card class="mb-2 ocupacion-card">
+    <div class="ocupacion-head">
+      <strong>Ocupación del periodo</strong>
+      <p-tag severity="success" [value]="reporte.porcentajeOcupacion.toFixed(1) + '% ocupado'" />
+    </div>
+    <p-progressbar [value]="reporte.porcentajeOcupacion" [showValue]="false" styleClass="barra-ocupacion" />
+    <p class="texto-muted texto-pequeno mt-1">
+      Del {{ formatFecha(reporte.fechaInicio) }} al {{ formatFecha(reporte.fechaFin) }} ·
+      {{ reporte.detalles.length }} reserva(s) · Generado {{ formatFechaHora(reporte.generadoEn) }} por
+      {{ reporte.generadoPor }}
+    </p>
+  </p-card>
+
+  <p-card>
+    <ng-template #header>
+      <div class="detalle-head">
+        <div>
+          <h2>Detalle de reservas</h2>
+          <p class="pista">
+            Del {{ formatFecha(reporte.fechaInicio) }} al {{ formatFecha(reporte.fechaFin) }} ·
+            {{ reporte.detalles.length }} reserva(s)
+          </p>
+        </div>
+        <p-tag severity="warn" icon="pi pi-wallet" [value]="'Total S/ ' + reporte.ingresosTotales.toFixed(2)" />
+      </div>
+    </ng-template>
+
+    @if (reporte.detalles.length === 0) {
+      <div class="vacio">
+        <i class="pi pi-chart-bar vacio-icono"></i>
+        <strong>Sin movimientos en el periodo</strong>
+        <span>No hay reservas que aporten ingresos dentro de las fechas seleccionadas.</span>
+      </div>
+    } @else {
+      <p-table
+        [value]="reporte.detalles"
+        [paginator]="true"
+        [rows]="10"
+        [rowsPerPageOptions]="[5, 10, 20]"
+        [showCurrentPageReport]="true"
+        currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} reservas"
+        styleClass="p-datatable-sm tabla-prime"
+        [tableStyle]="{ 'min-width': '820px' }"
+      >
+        <ng-template #header>
+          <tr>
+            <th>Reserva</th>
+            <th>Huésped</th>
+            <th>Habitación</th>
+            <th>Entrada</th>
+            <th>Salida</th>
+            <th>Noches</th>
+            <th>Estado</th>
+            <th class="text-right">Importe</th>
+          </tr>
+        </ng-template>
+        <ng-template #body let-detalle>
+          <tr>
+            <td class="mono texto-muted">#{{ detalle.reservaId }}</td>
+            <td>
+              <div class="flex-row celda-persona">
+                <span class="avatar-inicial">{{ detalle.huesped.charAt(0).toUpperCase() }}</span>
+                <div>
+                  <div class="principal">{{ detalle.huesped }}</div>
+                  <div class="secundario">DNI {{ detalle.dni }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="principal">N.º {{ detalle.habitacion }}</td>
+            <td class="mono">{{ formatFecha(detalle.fechaInicio) }}</td>
+            <td class="mono">{{ formatFecha(detalle.fechaFin) }}</td>
+            <td class="mono">{{ detalle.nochesEnPeriodo }}</td>
+            <td>
+              <p-tag
+                [value]="etiquetaEstadoReserva(detalle.estado)"
+                [severity]="severidadReserva(detalle.estado)"
+              />
+            </td>
+            <td class="text-right mono font-bold">S/ {{ detalle.importe.toFixed(2) }}</td>
+          </tr>
+        </ng-template>
+      </p-table>
+
+      <div class="card-pie">
+        <div class="flex-row entre envolver">
+          <span class="texto-muted texto-pequeno">
+            Los ingresos incluyen reservas confirmadas, check-in y check-out. No se consideran
+            reservas pendientes de pago ni canceladas.
+          </span>
+          <strong class="mono total-pie">Total: S/ {{ reporte.ingresosTotales.toFixed(2) }}</strong>
+        </div>
+      </div>
+    }
+  </p-card>
+} @else if (!error()) {
+  <p-card>
+    <div class="vacio">
+      <i class="pi pi-chart-bar vacio-icono"></i>
+      <strong>Selecciona un periodo y calcula el reporte</strong>
+      <span>Verás la ocupación porcentual y los ingresos del hospedaje.</span>
+    </div>
+  </p-card>
+}
