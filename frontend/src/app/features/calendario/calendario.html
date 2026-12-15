@@ -1,0 +1,289 @@
+<div class="page-head">
+  <div>
+    <h1><i class="pi pi-calendar"></i>Calendario de reservas</h1>
+    <p class="subtitulo">Disponibilidad por habitación y día. Haz clic en un día libre para reservar.</p>
+  </div>
+  <div class="flex-row">
+    <p-button
+      label="Actualizar"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      (click)="cargar()"
+    />
+    <p-button label="Nueva reserva" icon="pi pi-plus" (click)="nuevaReservaLibre()" />
+  </div>
+</div>
+
+<div class="kpi-grid">
+  <p-card class="kpi-card">
+    <div class="flex-row">
+      <span class="kpi-icono teal"><i class="pi pi-home"></i></span>
+      <div class="kpi-datos">
+        <span class="kpi-etiqueta">Habitaciones</span>
+        <span class="kpi-valor">{{ habitaciones().length }}</span>
+      </div>
+    </div>
+  </p-card>
+  <p-card class="kpi-card">
+    <div class="flex-row">
+      <span class="kpi-icono dorado"><i class="pi pi-key"></i></span>
+      <div class="kpi-datos">
+        <span class="kpi-etiqueta">Ocupadas hoy</span>
+        <span class="kpi-valor">{{ ocupadasHoy() }}</span>
+      </div>
+    </div>
+  </p-card>
+  <p-card class="kpi-card">
+    <div class="flex-row">
+      <span class="kpi-icono azul"><i class="pi pi-book"></i></span>
+      <div class="kpi-datos">
+        <span class="kpi-etiqueta">Reservas en el rango</span>
+        <span class="kpi-valor">{{ reservas().length }}</span>
+      </div>
+    </div>
+  </p-card>
+</div>
+
+<p-card class="cal-card-prime">
+  <ng-template #header>
+    <div class="cal-header">
+      <div>
+        <h2>{{ rangoTexto() }}</h2>
+        <p class="pista">Haz clic en una barra para ver o gestionar la reserva.</p>
+      </div>
+      <div class="flex-row">
+        <p-button
+          label="Anterior"
+          icon="pi pi-chevron-left"
+          severity="secondary"
+          [outlined]="true"
+          size="small"
+          (click)="moverRango(-14)"
+        />
+        <p-button label="Hoy" severity="secondary" [text]="true" size="small" (click)="irHoy()" />
+        <p-button
+          label="Siguiente"
+          icon="pi pi-chevron-right"
+          iconPos="right"
+          severity="secondary"
+          [outlined]="true"
+          size="small"
+          (click)="moverRango(14)"
+        />
+      </div>
+    </div>
+  </ng-template>
+
+  @if (cargando()) {
+    <div class="cargando-prime">
+      <p-progressspinner strokeWidth="4" [style]="{ width: '42px', height: '42px' }" />
+      <span>Cargando calendario…</span>
+    </div>
+  } @else if (error()) {
+    <div class="card-cuerpo">
+      <p-message severity="error" styleClass="w-full">
+        <div>
+          <strong>No se pudo cargar el calendario.</strong>
+          <div>{{ error() }}</div>
+          <p-button
+            label="Reintentar"
+            icon="pi pi-refresh"
+            severity="secondary"
+            size="small"
+            styleClass="mt-1"
+            (click)="cargar()"
+          />
+        </div>
+      </p-message>
+    </div>
+  } @else {
+    <div class="cal-leyenda">
+      <span class="leyenda-item"><i class="muestra estado-confirmada"></i> Confirmada</span>
+      <span class="leyenda-item"><i class="muestra estado-pendiente_pago"></i> Pendiente de pago</span>
+      <span class="leyenda-item"><i class="muestra estado-check_in"></i> Check-in</span>
+      <span class="leyenda-item"><i class="muestra estado-check_out"></i> Check-out</span>
+      <span class="leyenda-item ml-auto"><i class="pi pi-plus mito"></i> Clic en día libre = nueva reserva</span>
+    </div>
+
+    <div class="cal-scroll">
+      <div class="cal-inner">
+        <div class="cal-fila cal-fila-cabecera">
+          <div class="cal-etiqueta">Habitación</div>
+          <div class="cal-dias" [style.--dias]="dias().length">
+            @for (dia of dias(); track dia) {
+              <div
+                class="cal-dia-head"
+                [class.finde]="esFinDeSemana(dia)"
+                [class.hoy]="esHoy(dia)"
+              >
+                <span>{{ diaCorto(dia) }}</span>
+                <strong>{{ diaNumero(dia) }}</strong>
+              </div>
+            }
+          </div>
+        </div>
+
+        @for (habitacion of habitaciones(); track habitacion.id) {
+          <div class="cal-fila">
+            <div class="cal-etiqueta cal-hab">
+              <div class="hab-num">N.º {{ habitacion.numero }}</div>
+              <div class="hab-tipo">{{ etiquetaTipo(habitacion.tipo) }}</div>
+              <p-tag
+                [value]="etiquetaEstadoHabitacion(habitacion.estado)"
+                [severity]="severidadHabitacion(habitacion.estado)"
+                styleClass="tag-mini"
+              />
+            </div>
+            <div class="cal-dias" [style.--dias]="dias().length">
+              @for (dia of dias(); track dia) {
+                <button
+                  type="button"
+                  class="cal-celda"
+                  [class.finde]="esFinDeSemana(dia)"
+                  [class.hoy]="esHoy(dia)"
+                  (click)="nuevaReserva(habitacion.id, dia)"
+                  [attr.aria-label]="
+                    'Nueva reserva en habitación ' + habitacion.numero + ' el ' + formatFecha(dia)
+                  "
+                ></button>
+              }
+
+              @for (segmento of segmentos(habitacion.id); track segmento.reserva.id) {
+                <button
+                  type="button"
+                  [class]="'cal-segmento estado-' + segmento.reserva.estado.toLowerCase()"
+                  [style.left.%]="segmento.izquierda"
+                  [style.width.%]="segmento.ancho"
+                  (click)="abrirDetalle(segmento.reserva)"
+                  [title]="
+                    segmento.reserva.huesped.nombreCompleto +
+                    ' · ' +
+                    formatFecha(segmento.reserva.fechaInicio) +
+                    ' → ' +
+                    formatFecha(segmento.reserva.fechaFin)
+                  "
+                >
+                  <span class="seg-nombre">{{ segmento.reserva.huesped.nombreCompleto }}</span>
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (habitaciones().length === 0) {
+          <div class="vacio">
+            <i class="pi pi-home vacio-icono"></i>
+            <strong>No hay habitaciones registradas</strong>
+            <span>Un administrador debe crear las habitaciones para empezar a reservar.</span>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</p-card>
+
+@if (detalle(); as reserva) {
+  <app-modal [titulo]="'Reserva #' + reserva.id" (cerrar)="detalle.set(null)">
+    <div class="detalle-reserva">
+      <div class="flex-row detalle-top">
+        <span class="avatar-inicial">{{ reserva.huesped.nombreCompleto.charAt(0).toUpperCase() }}</span>
+        <div class="stretch">
+          <div class="detalle-huesped">{{ reserva.huesped.nombreCompleto }}</div>
+          <div class="texto-muted texto-pequeno">DNI {{ reserva.huesped.dni }}</div>
+        </div>
+        <p-tag
+          [value]="etiquetaEstadoReserva(reserva.estado)"
+          [severity]="severidadReserva(reserva.estado)"
+        />
+      </div>
+
+      <dl class="detalle-grid">
+        <div>
+          <dt>Habitación</dt>
+          <dd>N.º {{ reserva.habitacion.numero }} · {{ etiquetaTipo(reserva.habitacion.tipo) }}</dd>
+        </div>
+        <div>
+          <dt>Entrada</dt>
+          <dd>{{ formatFecha(reserva.fechaInicio) }}</dd>
+        </div>
+        <div>
+          <dt>Salida</dt>
+          <dd>{{ formatFecha(reserva.fechaFin) }}</dd>
+        </div>
+        <div>
+          <dt>Noches</dt>
+          <dd>{{ reserva.noches }}</dd>
+        </div>
+        <div>
+          <dt>Tarifa por noche</dt>
+          <dd>S/ {{ reserva.precioPorNoche.toFixed(2) }}</dd>
+        </div>
+        <div>
+          <dt>Total</dt>
+          <dd class="total">S/ {{ reserva.total.toFixed(2) }}</dd>
+        </div>
+      </dl>
+
+      @if (reserva.observaciones) {
+        <p-message severity="info" styleClass="w-full">
+          <span><strong>Observaciones:</strong> {{ reserva.observaciones }}</span>
+        </p-message>
+      }
+
+      <div class="detalle-acciones">
+        @if (reserva.estado === 'PENDIENTE_PAGO') {
+          <p-button
+            label="Confirmar pago"
+            icon="pi pi-check"
+            [loading]="accionando()"
+            (click)="confirmar(reserva)"
+          />
+        }
+        @if (reserva.estado === 'CONFIRMADA') {
+          <p-button
+            label="Registrar check-in"
+            icon="pi pi-sign-in"
+            [loading]="accionando()"
+            (click)="checkIn(reserva)"
+          />
+        }
+        @if (reserva.estado === 'CHECK_IN') {
+          <p-button
+            label="Registrar check-out"
+            icon="pi pi-sign-out"
+            [loading]="accionando()"
+            (click)="checkOut(reserva)"
+          />
+        }
+        @if (reserva.estado === 'CONFIRMADA' || reserva.estado === 'PENDIENTE_PAGO') {
+          <p-button
+            label="Editar"
+            icon="pi pi-pencil"
+            severity="secondary"
+            [outlined]="true"
+            (click)="editarReserva(reserva)"
+          />
+          <p-button
+            label="Cancelar reserva"
+            icon="pi pi-times"
+            severity="danger"
+            [outlined]="true"
+            (click)="cancelar(reserva)"
+          />
+        }
+        <p-button label="Cerrar" severity="secondary" [text]="true" (click)="detalle.set(null)" />
+      </div>
+    </div>
+  </app-modal>
+}
+
+@if (formAbierto()) {
+  <app-reserva-form
+    [reserva]="formReserva()"
+    [habitacionInicial]="formHabitacion()"
+    [fechaInicial]="formFecha()"
+    (cerrar)="cerrarFormulario()"
+    (guardado)="alGuardarReserva($event)"
+  />
+}

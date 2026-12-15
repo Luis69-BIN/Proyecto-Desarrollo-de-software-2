@@ -1,0 +1,346 @@
+:host ::ng-deep .cal-card-prime .p-card-header {
+  padding: 18px 20px 6px;
+}
+
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.cal-header h2 {
+  font-size: 1.12rem;
+}
+
+.cal-header .pista {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin-top: 2px;
+}
+
+.cargando-prime {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 52px 20px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.cal-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-soft);
+  font-size: 0.76rem;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.leyenda-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.ml-auto {
+  margin-left: auto;
+}
+
+.mito {
+  color: var(--brand);
+  font-size: 0.7rem;
+}
+
+.muestra {
+  display: inline-block;
+  width: 18px;
+  height: 11px;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(8, 40, 36, 0.35);
+}
+
+.muestra.estado-confirmada {
+  background: linear-gradient(135deg, #12857c, #0b5f58);
+}
+
+.muestra.estado-pendiente_pago {
+  background: linear-gradient(135deg, #f2b544, #d99a25);
+}
+
+.muestra.estado-check_in {
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+}
+
+.muestra.estado-check_out {
+  background: linear-gradient(135deg, #94a3b8, #64748b);
+}
+
+.cal-scroll {
+  overflow-x: auto;
+}
+
+.cal-inner {
+  min-width: 1020px;
+}
+
+.cal-fila {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr);
+  border-top: 1px solid var(--border);
+  transition: background 0.15s ease;
+}
+
+.cal-fila:hover {
+  background: #fbfdfc;
+}
+
+.cal-fila-cabecera {
+  border-top: 0;
+  background: var(--surface-soft);
+}
+
+.cal-etiqueta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px 14px;
+  border-right: 1px solid var(--border);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.cal-fila-cabecera .cal-etiqueta {
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.cal-hab {
+  align-items: flex-start;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.hab-num {
+  font-size: 0.92rem;
+}
+
+.hab-tipo {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+
+:host ::ng-deep .tag-mini {
+  margin-top: 3px;
+  font-size: 0.62rem;
+  padding: 1px 7px;
+}
+
+.cal-dias {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--dias, 14), minmax(62px, 1fr));
+  min-height: 64px;
+}
+
+.cal-fila-cabecera .cal-dias {
+  min-height: 0;
+}
+
+.cal-dia-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 8px 2px;
+  border-right: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.cal-dia-head span {
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.cal-dia-head strong {
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-dia-head.finde {
+  background: #f4f8f6;
+}
+
+.cal-dia-head.hoy {
+  background: var(--brand-soft);
+  color: var(--brand-dark);
+}
+
+.cal-dia-head.hoy strong {
+  color: var(--brand-dark);
+}
+
+.cal-celda {
+  height: 64px;
+  border: 0;
+  border-right: 1px solid #edf2f0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.12s ease;
+}
+
+.cal-celda:hover {
+  background: var(--brand-soft);
+}
+
+.cal-celda.finde {
+  background: #f8fbfa;
+}
+
+.cal-celda.finde:hover {
+  background: var(--brand-soft);
+}
+
+.cal-celda.hoy {
+  box-shadow: inset 0 0 0 1px rgba(15, 118, 110, 0.22);
+}
+
+.cal-segmento {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 4px 10px -3px rgba(8, 40, 36, 0.5);
+  transition: filter 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
+}
+
+.cal-segmento:hover {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 16px -5px rgba(8, 40, 36, 0.55);
+}
+
+.cal-segmento:active {
+  transform: translateY(1px);
+}
+
+.cal-segmento.estado-confirmada {
+  background: linear-gradient(135deg, #15a094, #0b5f58);
+  color: #ffffff;
+}
+
+.cal-segmento.estado-pendiente_pago {
+  background: linear-gradient(135deg, #f6c453, #d99a25);
+  color: #42290a;
+}
+
+.cal-segmento.estado-check_in {
+  background: linear-gradient(135deg, #4a90f7, #1d4ed8);
+  color: #ffffff;
+}
+
+.cal-segmento.estado-check_out {
+  background: linear-gradient(135deg, #9fb0c3, #64748b);
+  color: #ffffff;
+}
+
+.cal-segmento.estado-cancelada {
+  background: #e2e8e5;
+  color: #6b7a76;
+}
+
+.seg-nombre {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Detalle de reserva ------------------------------------------------------- */
+
+.detalle-top {
+  margin-bottom: 16px;
+}
+
+.detalle-huesped {
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.detalle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+  margin: 0 0 16px;
+  padding: 16px 18px;
+  background: var(--surface-soft);
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+
+.detalle-grid dt {
+  margin: 0 0 2px;
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.detalle-grid dd {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+
+.detalle-grid dd.total {
+  color: var(--brand-dark);
+  font-size: 1.05rem;
+}
+
+.detalle-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.vacio-icono {
+  font-size: 2.4rem;
+  color: var(--border-strong);
+}
+
+@media (max-width: 720px) {
+  .detalle-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
