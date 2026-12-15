@@ -1,0 +1,75 @@
+server:
+  port: 8080
+  shutdown: graceful
+  error:
+    include-message: never
+
+spring:
+  application:
+    name: reservas-choquequirao
+  datasource:
+    url: jdbc:mariadb://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:choquequirao}?serverTimezone=America/Lima&characterEncoding=UTF-8
+    username: ${DB_USER:choquequirao}
+    password: ${DB_PASSWORD:choquequirao_2026}
+    driver-class-name: org.mariadb.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 30000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    show-sql: ${JPA_SHOW_SQL:false}
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: America/Lima
+  jackson:
+    time-zone: America/Lima
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+  mvc:
+    problemdetails:
+      enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  info:
+    env:
+      enabled: true
+
+app:
+  security:
+    issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/choquequirao}
+    jwk-set-uri: ${KEYCLOAK_JWK_URI:http://localhost:8081/realms/choquequirao/protocol/openid-connect/certs}
+    audience: ${KEYCLOAK_AUDIENCE:choquequirao-backend}
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:4200,http://localhost}
+  reportes:
+    nombre-hostal: ${HOSTAL_NOMBRE:Hostal Choquequirao}
+    direccion: ${HOSTAL_DIRECCION:Abancay, Apurímac - Perú}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+    # 3.0.x: compatible con ng-openapi-gen (posope.codideep.com)
+    version: openapi_3_0
+
+logging:
+  level:
+    root: INFO
+    com.choquequirao.reservas: INFO
+    org.hibernate.SQL: WARN

@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:choquequirao-test;MODE=MariaDB;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+app:
+  security:
+    issuer-uri: http://localhost:0/realms/test
+    jwk-set-uri: http://localhost:0/realms/test/protocol/openid-connect/certs
+    audience: choquequirao-backend
+  cors:
+    allowed-origins: http://localhost:4200
+  reportes:
+    nombre-hostal: Hostal Choquequirao
+    direccion: Abancay, Apurímac - Perú
