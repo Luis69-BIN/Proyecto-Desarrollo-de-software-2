@@ -1,0 +1,209 @@
+.dash {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 26px;
+  animation: pageIn 0.32s ease both;
+}
+
+.hero-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.hero-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+:host ::ng-deep .btn-dorado {
+  background: linear-gradient(135deg, #f6c86b, #e08a1e);
+  border-color: #d99a25;
+  color: #3b2406;
+  font-weight: 700;
+  box-shadow: 0 10px 22px -10px rgba(224, 138, 30, 0.8);
+}
+
+:host ::ng-deep .btn-dorado:hover {
+  background: linear-gradient(135deg, #f2b544, #d67f14);
+  border-color: #d67f14;
+  color: #3b2406;
+}
+
+:host ::ng-deep .btn-hero-secundario {
+  border-color: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+}
+
+:host ::ng-deep .btn-hero-secundario:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.65);
+  color: #ffffff;
+}
+
+.cargando-prime {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 64px 20px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.dash-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.card-head-prime {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card-head-prime h2,
+.card-title-prime {
+  font-size: 1.02rem;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.card-head-prime h2 .pi,
+.card-title-prime .pi {
+  color: var(--brand);
+}
+
+:host ::ng-deep .p-card-header {
+  padding: 18px 20px 6px;
+}
+
+.llegadas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.llegada {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 6px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.15s ease;
+  border-radius: 10px;
+}
+
+.llegada:last-child {
+  border-bottom: 0;
+}
+
+.llegada:hover {
+  background: #f4faf8;
+}
+
+.llegada-nombre {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+
+.estados-lista {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.estado-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.04);
+}
+
+.dot-disponible {
+  background: #22a06b;
+}
+
+.dot-ocupada {
+  background: #dc2626;
+}
+
+.dot-limpieza {
+  background: #2563eb;
+}
+
+.dot-mantenimiento {
+  background: #7c3aed;
+}
+
+:host ::ng-deep .barra-disponibles {
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+:host ::ng-deep .barra-disponibles .p-progressbar-value {
+  background: linear-gradient(90deg, #279786, #0f766e);
+  border-radius: 999px;
+  transition: width 0.5s ease;
+}
+
+.accesos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+:host ::ng-deep .acceso-btn {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.vacio-icono {
+  font-size: 2.4rem;
+  color: var(--border-strong);
+}
+
+@media (max-width: 980px) {
+  .dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .dash {
+    padding: 16px 14px 28px;
+  }
+
+  .accesos {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

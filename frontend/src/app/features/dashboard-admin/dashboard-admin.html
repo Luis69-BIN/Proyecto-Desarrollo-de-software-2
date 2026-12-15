@@ -1,0 +1,163 @@
+<div class="dash">
+  <section class="hero-panel">
+    <div class="hero-texto">
+      <h1>Panel del Administrador</h1>
+      <p class="subtitulo">
+        Hola, {{ auth.nombre }} · {{ fechaHoy }} — resumen del mes en curso y operación de hoy.
+      </p>
+    </div>
+    <div class="hero-acciones">
+      <p-button
+        label="Actualizar"
+        icon="pi pi-refresh"
+        severity="secondary"
+        [outlined]="true"
+        styleClass="btn-hero-secundario"
+        (click)="actualizar()"
+      />
+      <p-button
+        label="Ir al calendario"
+        icon="pi pi-calendar"
+        styleClass="btn-dorado"
+        routerLink="/calendario"
+      />
+    </div>
+  </section>
+
+  @if (cargando()) {
+    <div class="cargando-prime">
+      <p-progressspinner strokeWidth="4" [style]="{ width: '46px', height: '46px' }" />
+      <span>Cargando el panel…</span>
+    </div>
+  } @else {
+    <div class="kpi-grid">
+      <p-card class="kpi-card">
+        <div class="flex-row">
+          <span class="kpi-icono teal"><i class="pi pi-percentage"></i></span>
+          <div class="kpi-datos">
+            <span class="kpi-etiqueta">Ocupación del mes</span>
+            <span class="kpi-valor">{{ ocupacionMes().toFixed(1) }}%</span>
+            <span class="kpi-detalle">
+              {{ reporte()?.nochesOcupadas ?? 0 }} / {{ reporte()?.nochesDisponibles ?? 0 }} noches
+            </span>
+          </div>
+        </div>
+      </p-card>
+      <p-card class="kpi-card">
+        <div class="flex-row">
+          <span class="kpi-icono dorado"><i class="pi pi-wallet"></i></span>
+          <div class="kpi-datos">
+            <span class="kpi-etiqueta">Ingresos del mes</span>
+            <span class="kpi-valor texto-dorado">S/ {{ ingresosMes().toFixed(2) }}</span>
+          </div>
+        </div>
+      </p-card>
+      <p-card class="kpi-card">
+        <div class="flex-row">
+          <span class="kpi-icono azul"><i class="pi pi-home"></i></span>
+          <div class="kpi-datos">
+            <span class="kpi-etiqueta">Habitaciones disponibles</span>
+            <span class="kpi-valor">{{ habitacionesDisponibles() }}</span>
+            <span class="kpi-detalle">de {{ habitaciones().length }} en total</span>
+          </div>
+        </div>
+      </p-card>
+      <p-card class="kpi-card">
+        <div class="flex-row">
+          <span class="kpi-icono violeta"><i class="pi pi-users"></i></span>
+          <div class="kpi-datos">
+            <span class="kpi-etiqueta">Huéspedes en casa</span>
+            <span class="kpi-valor">{{ enCasa() }}</span>
+            <span class="kpi-detalle">{{ llegadasHoy() }} llegada(s) · {{ salidasHoy() }} salida(s) hoy</span>
+          </div>
+        </div>
+      </p-card>
+    </div>
+
+    <div class="dash-grid">
+      <p-card>
+        <ng-template #header>
+          <div class="card-head-prime">
+            <h2><i class="pi pi-calendar-plus"></i> Próximas llegadas</h2>
+            <p-button
+              label="Ver reservas"
+              icon="pi pi-arrow-right"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              routerLink="/reservas"
+            />
+          </div>
+        </ng-template>
+
+        @if (proximasLlegadas().length === 0) {
+          <div class="vacio">
+            <i class="pi pi-calendar vacio-icono"></i>
+            <strong>Sin llegadas próximas</strong>
+            <span>No hay reservas confirmadas o pendientes para los próximos días.</span>
+          </div>
+        } @else {
+          <ul class="llegadas">
+            @for (reserva of proximasLlegadas(); track reserva.id) {
+              <li class="llegada">
+                <span class="avatar-inicial">{{
+                  reserva.huesped.nombreCompleto.charAt(0).toUpperCase()
+                }}</span>
+                <div class="stretch">
+                  <div class="llegada-nombre">{{ reserva.huesped.nombreCompleto }}</div>
+                  <div class="secundario">
+                    Hab. {{ reserva.habitacion.numero }} · {{ etiquetaTipo(reserva.habitacion.tipo) }} ·
+                    {{ formatFecha(reserva.fechaInicio) }} · {{ reserva.noches }} noche(s)
+                  </div>
+                </div>
+                <p-tag
+                  [value]="etiquetaEstadoReserva(reserva.estado)"
+                  [severity]="severidadReserva(reserva.estado)"
+                />
+              </li>
+            }
+          </ul>
+        }
+      </p-card>
+
+      <div class="dash-col">
+        <p-card>
+          <ng-template #header>
+            <h2 class="card-title-prime"><i class="pi pi-home"></i> Habitaciones por estado</h2>
+          </ng-template>
+          <ul class="estados-lista">
+            @for (item of conteoPorEstado(); track item.valor) {
+              <li class="estado-fila">
+                <span [class]="'dot dot-' + item.valor.toLowerCase()"></span>
+                <span class="stretch">{{ item.etiqueta }}</span>
+                <strong class="mono">{{ item.cantidad }}</strong>
+              </li>
+            }
+          </ul>
+          <p-progressbar
+            [value]="habitaciones().length ? (habitacionesDisponibles() / habitaciones().length) * 100 : 0"
+            [showValue]="false"
+            styleClass="barra-disponibles"
+          />
+          <p class="texto-muted texto-pequeno mt-1">
+            {{ habitacionesDisponibles() }} de {{ habitaciones().length }} habitaciones listas para reservar.
+          </p>
+        </p-card>
+
+        <p-card>
+          <ng-template #header>
+            <h2 class="card-title-prime"><i class="pi pi-bolt"></i> Accesos rápidos</h2>
+          </ng-template>
+          <div class="accesos">
+            <p-button label="Calendario" icon="pi pi-calendar" severity="secondary" [outlined]="true" styleClass="acceso-btn" routerLink="/calendario" />
+            <p-button label="Reservas" icon="pi pi-book" severity="secondary" [outlined]="true" styleClass="acceso-btn" routerLink="/reservas" />
+            <p-button label="Habitaciones" icon="pi pi-home" severity="secondary" [outlined]="true" styleClass="acceso-btn" routerLink="/habitaciones" />
+            <p-button label="Huéspedes" icon="pi pi-users" severity="secondary" [outlined]="true" styleClass="acceso-btn" routerLink="/huespedes" />
+            <p-button label="Reportes PDF" icon="pi pi-file-pdf" severity="secondary" [outlined]="true" styleClass="acceso-btn" routerLink="/reportes" />
+            <p-button label="Nuevo huésped" icon="pi pi-user-plus" severity="secondary" [outlined]="true" styleClass="acceso-btn" routerLink="/huespedes" />
+          </div>
+        </p-card>
+      </div>
+    </div>
+  }
+</div>
