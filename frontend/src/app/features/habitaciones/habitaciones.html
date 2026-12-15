@@ -1,0 +1,160 @@
+<div class="page-head">
+  <div>
+    <h1><i class="pi pi-home"></i>Habitaciones</h1>
+    <p class="subtitulo">
+      {{ habitaciones().length }} habitación(es) · {{ disponibles() }} disponible(s) para reservar.
+    </p>
+  </div>
+  <div class="flex-row">
+    <p-tag severity="success" icon="pi pi-check" [value]="disponibles() + ' disponibles'" />
+    @if (auth.esAdmin) {
+      <p-button label="Nueva habitación" icon="pi pi-plus" (click)="crear()" />
+    }
+  </div>
+</div>
+
+@if (!auth.esAdmin) {
+  <p-message severity="info" styleClass="w-full mb-2">
+    <span>
+      Puedes actualizar el estado operativo (disponible, ocupada, limpieza o mantenimiento).
+      La creación, edición y tarifas están reservadas al administrador.
+    </span>
+  </p-message>
+}
+
+<p-card class="mb-2">
+  <div class="panel-filtros">
+    <div class="campo">
+      <label for="filtro-estado-hab">Estado</label>
+      <p-select
+        inputId="filtro-estado-hab"
+        [options]="filtroOpciones"
+        [ngModel]="filtroEstado()"
+        (ngModelChange)="cambiarFiltro($event)"
+        placeholder="Todos los estados"
+        [showClear]="true"
+        styleClass="w-full"
+      />
+    </div>
+    <p-button
+      label="Actualizar"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      (click)="cargar()"
+    />
+  </div>
+</p-card>
+
+@if (cargando()) {
+  <div class="cargando-prime">
+    <p-progressspinner strokeWidth="4" [style]="{ width: '42px', height: '42px' }" />
+    <span>Cargando habitaciones…</span>
+  </div>
+} @else if (error()) {
+  <p-card>
+    <p-message severity="error" styleClass="w-full">
+      <div>
+        <strong>No se pudieron cargar las habitaciones.</strong>
+        <div>{{ error() }}</div>
+        <p-button
+          label="Reintentar"
+          icon="pi pi-refresh"
+          severity="secondary"
+          size="small"
+          styleClass="mt-1"
+          (click)="cargar()"
+        />
+      </div>
+    </p-message>
+  </p-card>
+} @else if (habitaciones().length === 0) {
+  <p-card>
+    <div class="vacio">
+      <i class="pi pi-home vacio-icono"></i>
+      <strong>No hay habitaciones registradas</strong>
+      <span>
+        @if (auth.esAdmin) {
+          Crea la primera habitación para comenzar a recibir reservas.
+        } @else {
+          Un administrador debe registrar las habitaciones del hospedaje.
+        }
+      </span>
+      @if (auth.esAdmin) {
+        <p-button label="Nueva habitación" icon="pi pi-plus" size="small" styleClass="mt-1" (click)="crear()" />
+      }
+    </div>
+  </p-card>
+} @else {
+  <div class="hab-grid">
+    @for (habitacion of habitaciones(); track habitacion.id) {
+      <p-card class="hab-card">
+        <ng-template #header>
+          <div class="hab-head">
+            <span class="hab-numero">N.º {{ habitacion.numero }}</span>
+            <p-tag
+              [value]="etiquetaEstadoHabitacion(habitacion.estado)"
+              [severity]="severidadHabitacion(habitacion.estado)"
+            />
+          </div>
+        </ng-template>
+
+        <div class="hab-body">
+          <div class="hab-tipo">
+            <i [class]="iconoTipo(habitacion.tipo)"></i>
+            <span>{{ etiquetaTipo(habitacion.tipo) }}</span>
+          </div>
+          <div class="hab-precio">
+            <span class="hab-precio-monto">S/ {{ habitacion.precioPorNoche.toFixed(2) }}</span>
+            <span class="hab-precio-label">por noche</span>
+          </div>
+
+          <div class="campo hab-estado">
+            <label [attr.for]="'estado-hab-' + habitacion.id">Estado operativo</label>
+            <p-select
+              [inputId]="'estado-hab-' + habitacion.id"
+              [options]="estadoOpciones"
+              [ngModel]="habitacion.estado"
+              (ngModelChange)="cambiarEstado(habitacion, $event)"
+              [disabled]="accionando() === habitacion.id"
+              styleClass="w-full"
+              appendTo="body"
+            />
+          </div>
+        </div>
+
+        @if (auth.esAdmin) {
+          <ng-template #footer>
+            <div class="hab-footer">
+              <p-button
+                label="Editar"
+                icon="pi pi-pencil"
+                severity="secondary"
+                [outlined]="true"
+                size="small"
+                (click)="editar(habitacion)"
+              />
+              <p-button
+                label="Eliminar"
+                icon="pi pi-trash"
+                severity="danger"
+                [outlined]="true"
+                size="small"
+                [loading]="accionando() === habitacion.id"
+                (click)="eliminar(habitacion)"
+              />
+            </div>
+          </ng-template>
+        }
+      </p-card>
+    }
+  </div>
+}
+
+@if (formAbierto()) {
+  <app-habitacion-form
+    [habitacion]="formHabitacion()"
+    (cerrar)="cerrarFormulario()"
+    (guardado)="alGuardar($event)"
+  />
+}

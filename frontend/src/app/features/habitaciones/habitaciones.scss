@@ -1,0 +1,96 @@
+.cargando-prime {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 52px 20px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.hab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(252px, 1fr));
+  gap: 16px;
+}
+
+:host ::ng-deep .hab-card {
+  overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+:host ::ng-deep .hab-card:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow);
+}
+
+:host ::ng-deep .hab-card .p-card-header {
+  padding: 16px 18px 0;
+}
+
+:host ::ng-deep .hab-card .p-card-footer {
+  padding: 0 18px 16px;
+}
+
+.hab-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hab-numero {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+
+.hab-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.hab-tipo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.hab-tipo .pi {
+  color: var(--brand);
+}
+
+.hab-precio {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.hab-precio-monto {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--brand-dark);
+  font-variant-numeric: tabular-nums;
+}
+
+.hab-precio-label {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.hab-footer {
+  display: flex;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.vacio-icono {
+  font-size: 2.4rem;
+  color: var(--border-strong);
+}
