@@ -1,0 +1,152 @@
+<div class="page-head">
+  <div>
+    <h1><i class="pi pi-users"></i>Huéspedes</h1>
+    <p class="subtitulo">Registro de huéspedes con DNI único de 8 dígitos.</p>
+  </div>
+  <p-button label="Nuevo huésped" icon="pi pi-user-plus" (click)="crear()" />
+</div>
+
+<p-card>
+  <ng-template #header>
+    <div class="filtros-prime">
+      <div class="campo buscador">
+        <label for="busqueda-huesped">Buscar</label>
+        <p-iconfield iconPosition="left" styleClass="w-full">
+          <p-inputicon class="pi pi-search" />
+          <input
+            pInputText
+            id="busqueda-huesped"
+            type="search"
+            placeholder="Buscar por nombre o DNI…"
+            [value]="busqueda()"
+            (input)="buscar($any($event.target).value)"
+            aria-label="Buscar huéspedes"
+          />
+        </p-iconfield>
+      </div>
+      <div class="filtros-acciones">
+        @if (busqueda()) {
+          <p-button
+            label="Limpiar"
+            icon="pi pi-times"
+            severity="secondary"
+            [outlined]="true"
+            size="small"
+            (click)="limpiarBusqueda()"
+          />
+        }
+        <p-tag severity="info" icon="pi pi-users" [value]="huespedes().length + ' huésped(es)'" />
+      </div>
+    </div>
+  </ng-template>
+
+  @if (cargando()) {
+    <div class="cargando-prime">
+      <p-progressspinner strokeWidth="4" [style]="{ width: '42px', height: '42px' }" />
+      <span>Cargando huéspedes…</span>
+    </div>
+  } @else if (error()) {
+    <div class="card-cuerpo">
+      <p-message severity="error" styleClass="w-full">
+        <div>
+          <strong>No se pudieron cargar los huéspedes.</strong>
+          <div>{{ error() }}</div>
+          <p-button
+            label="Reintentar"
+            icon="pi pi-refresh"
+            severity="secondary"
+            size="small"
+            styleClass="mt-1"
+            (click)="cargar()"
+          />
+        </div>
+      </p-message>
+    </div>
+  } @else if (huespedes().length === 0) {
+    <div class="vacio">
+      <i class="pi pi-users vacio-icono"></i>
+      <strong>{{ busqueda() ? 'Sin resultados' : 'Aún no hay huéspedes registrados' }}</strong>
+      <span>
+        @if (busqueda()) {
+          No encontramos huéspedes que coincidan con “{{ busqueda() }}”.
+        } @else {
+          Registra al primer huésped para poder crear reservas.
+        }
+      </span>
+      @if (!busqueda()) {
+        <p-button label="Nuevo huésped" icon="pi pi-user-plus" size="small" styleClass="mt-1" (click)="crear()" />
+      }
+    </div>
+  } @else {
+    <p-table
+      [value]="huespedes()"
+      [paginator]="true"
+      [rows]="10"
+      [rowsPerPageOptions]="[5, 10, 20]"
+      [showCurrentPageReport]="true"
+      currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} huéspedes"
+      styleClass="p-datatable-sm tabla-prime"
+      [tableStyle]="{ 'min-width': '680px' }"
+    >
+      <ng-template #header>
+        <tr>
+          <th>Huésped</th>
+          <th>DNI</th>
+          <th>Teléfono</th>
+          <th>Procedencia</th>
+          <th class="text-right" style="width: 9rem">Acciones</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-huesped>
+        <tr>
+          <td>
+            <div class="flex-row celda-persona">
+              <span class="avatar-inicial">{{ inicialDe(huesped.nombreCompleto) }}</span>
+              <span class="principal">{{ huesped.nombreCompleto }}</span>
+            </div>
+          </td>
+          <td class="mono">{{ huesped.dni }}</td>
+          <td class="mono">{{ huesped.telefono }}</td>
+          <td>
+            <p-tag severity="secondary" icon="pi pi-map-marker" [value]="huesped.lugarProcedencia" />
+          </td>
+          <td>
+            <div class="celda-acciones">
+              <p-button
+                icon="pi pi-pencil"
+                severity="secondary"
+                [outlined]="true"
+                [rounded]="true"
+                size="small"
+                pTooltip="Editar huésped"
+                tooltipPosition="top"
+                ariaLabel="Editar huésped"
+                (click)="editar(huesped)"
+              />
+              <p-button
+                icon="pi pi-trash"
+                severity="danger"
+                [outlined]="true"
+                [rounded]="true"
+                size="small"
+                pTooltip="Eliminar huésped"
+                tooltipPosition="top"
+                ariaLabel="Eliminar huésped"
+                [loading]="accionando() === huesped.id"
+                (click)="eliminar(huesped)"
+              />
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  }
+</p-card>
+
+@if (formAbierto()) {
+  <app-huesped-form
+    [huesped]="formHuesped()"
+    (cerrar)="cerrarFormulario()"
+    (guardado)="alGuardar($event)"
+  />
+}
