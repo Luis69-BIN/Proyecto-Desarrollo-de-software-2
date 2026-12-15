@@ -1,0 +1,67 @@
+:host ::ng-deep .p-card-header {
+  padding: 18px 20px 4px;
+}
+
+.filtros-prime {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.filtros-prime .campo {
+  min-width: 190px;
+  flex: 0 1 250px;
+}
+
+.filtros-acciones {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  padding-bottom: 2px;
+}
+
+.cargando-prime {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 52px 20px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.celda-persona {
+  flex-wrap: nowrap;
+}
+
+.celda-acciones {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  min-height: 32px;
+}
+
+.vacio-icono {
+  font-size: 2.4rem;
+  color: var(--border-strong);
+}
+
+.text-right {
+  text-align: right;
+}
+
+.font-bold {
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .filtros-prime .campo {
+    flex: 1 1 100%;
+  }
+
+  .filtros-acciones {
+    margin-left: 0;
+  }
+}

@@ -1,0 +1,207 @@
+<div class="page-head">
+  <div>
+    <h1><i class="pi pi-book"></i>Reservas</h1>
+    <p class="subtitulo">Crea, edita y gestiona el ciclo de vida de cada reserva.</p>
+  </div>
+  <p-button label="Nueva reserva" icon="pi pi-plus" (click)="nuevaReserva()" />
+</div>
+
+<p-card>
+  <ng-template #header>
+    <div class="filtros-prime">
+      <div class="campo">
+        <label for="filtro-estado">Estado</label>
+        <p-select
+          inputId="filtro-estado"
+          [options]="estadoOpciones"
+          [ngModel]="filtroEstado()"
+          (ngModelChange)="cambiarEstado($event)"
+          placeholder="Todos los estados"
+          [showClear]="true"
+          styleClass="w-full"
+        />
+      </div>
+      <div class="campo">
+        <label for="filtro-habitacion">Habitación</label>
+        <p-select
+          inputId="filtro-habitacion"
+          [options]="habitacionOpciones()"
+          [ngModel]="filtroHabitacion()"
+          (ngModelChange)="cambiarHabitacion($event)"
+          placeholder="Todas las habitaciones"
+          styleClass="w-full"
+        />
+      </div>
+      <div class="filtros-acciones">
+        <p-button
+          label="Limpiar"
+          icon="pi pi.filter-slash"
+          severity="secondary"
+          [outlined]="true"
+          (click)="limpiarFiltros()"
+        />
+        <span class="texto-muted texto-pequeno">{{ reservas().length }} reserva(s)</span>
+      </div>
+    </div>
+  </ng-template>
+
+  @if (cargando()) {
+    <div class="cargando-prime">
+      <p-progressspinner strokeWidth="4" [style]="{ width: '42px', height: '42px' }" />
+      <span>Cargando reservas…</span>
+    </div>
+  } @else if (error()) {
+    <div class="card-cuerpo">
+      <p-message severity="error" styleClass="w-full">
+        <div>
+          <strong>No se pudieron cargar las reservas.</strong>
+          <div>{{ error() }}</div>
+          <p-button
+            label="Reintentar"
+            icon="pi pi-refresh"
+            severity="secondary"
+            size="small"
+            styleClass="mt-1"
+            (click)="cargar()"
+          />
+        </div>
+      </p-message>
+    </div>
+  } @else if (reservas().length === 0) {
+    <div class="vacio">
+      <i class="pi pi-book vacio-icono"></i>
+      <strong>No hay reservas para mostrar</strong>
+      <span>Prueba con otros filtros o registra una nueva reserva.</span>
+      <p-button label="Nueva reserva" icon="pi pi-plus" size="small" styleClass="mt-1" (click)="nuevaReserva()" />
+    </div>
+  } @else {
+    <p-table
+      [value]="reservas()"
+      [paginator]="true"
+      [rows]="10"
+      [rowsPerPageOptions]="[5, 10, 20]"
+      [showCurrentPageReport]="true"
+      currentPageReportTemplate="Mostrando {first}–{last} de {totalRecords} reservas"
+      styleClass="p-datatable-sm tabla-prime"
+      [tableStyle]="{ 'min-width': '780px' }"
+    >
+      <ng-template #header>
+        <tr>
+          <th style="width: 3.5rem">#</th>
+          <th>Huésped</th>
+          <th>Habitación</th>
+          <th>Entrada</th>
+          <th>Salida</th>
+          <th style="width: 5.5rem">Noches</th>
+          <th class="text-right">Total</th>
+          <th>Estado</th>
+          <th class="text-right" style="width: 10rem">Acciones</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-reserva>
+        <tr>
+          <td class="mono texto-muted">{{ reserva.id }}</td>
+          <td>
+            <div class="flex-row celda-persona">
+              <span class="avatar-inicial">{{ reserva.huesped.nombreCompleto.charAt(0).toUpperCase() }}</span>
+              <div>
+                <div class="principal">{{ reserva.huesped.nombreCompleto }}</div>
+                <div class="secundario">DNI {{ reserva.huesped.dni }}</div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="principal">N.º {{ reserva.habitacion.numero }}</div>
+            <div class="secundario">{{ etiquetaTipo(reserva.habitacion.tipo) }}</div>
+          </td>
+          <td class="mono">{{ formatFecha(reserva.fechaInicio) }}</td>
+          <td class="mono">{{ formatFecha(reserva.fechaFin) }}</td>
+          <td class="mono">{{ reserva.noches }}</td>
+          <td class="text-right mono font-bold">S/ {{ reserva.total.toFixed(2) }}</td>
+          <td>
+            <p-tag
+              [value]="etiquetaEstadoReserva(reserva.estado)"
+              [severity]="severidadReserva(reserva.estado)"
+            />
+          </td>
+          <td>
+            <div class="celda-acciones">
+              @if (reserva.estado === 'PENDIENTE_PAGO') {
+                <p-button
+                  icon="pi pi-check"
+                  severity="success"
+                  [rounded]="true"
+                  size="small"
+                  pTooltip="Confirmar reserva"
+                  tooltipPosition="top"
+                  ariaLabel="Confirmar reserva"
+                  [loading]="accionando() === reserva.id"
+                  (click)="confirmar(reserva)"
+                />
+              }
+              @if (reserva.estado === 'CONFIRMADA') {
+                <p-button
+                  icon="pi pi-sign-in"
+                  severity="info"
+                  [rounded]="true"
+                  size="small"
+                  pTooltip="Registrar check-in"
+                  tooltipPosition="top"
+                  ariaLabel="Registrar check-in"
+                  [loading]="accionando() === reserva.id"
+                  (click)="checkIn(reserva)"
+                />
+              }
+              @if (reserva.estado === 'CHECK_IN') {
+                <p-button
+                  icon="pi pi-sign-out"
+                  severity="help"
+                  [rounded]="true"
+                  size="small"
+                  pTooltip="Registrar check-out"
+                  tooltipPosition="top"
+                  ariaLabel="Registrar check-out"
+                  [loading]="accionando() === reserva.id"
+                  (click)="checkOut(reserva)"
+                />
+              }
+              @if (editable(reserva)) {
+                <p-button
+                  icon="pi pi-pencil"
+                  severity="secondary"
+                  [outlined]="true"
+                  [rounded]="true"
+                  size="small"
+                  pTooltip="Editar reserva"
+                  tooltipPosition="top"
+                  ariaLabel="Editar reserva"
+                  (click)="editar(reserva)"
+                />
+                <p-button
+                  icon="pi pi-times"
+                  severity="danger"
+                  [outlined]="true"
+                  [rounded]="true"
+                  size="small"
+                  pTooltip="Cancelar reserva"
+                  tooltipPosition="top"
+                  ariaLabel="Cancelar reserva"
+                  [loading]="accionando() === reserva.id"
+                  (click)="cancelar(reserva)"
+                />
+              }
+            </div>
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  }
+</p-card>
+
+@if (formAbierto()) {
+  <app-reserva-form
+    [reserva]="formReserva()"
+    (cerrar)="cerrarFormulario()"
+    (guardado)="alGuardar($event)"
+  />
+}
