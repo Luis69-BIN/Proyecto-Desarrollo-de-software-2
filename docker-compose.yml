@@ -1,0 +1,214 @@
+name: reservas-choquequirao
+
+# ---------------------------------------------------------------------------
+# Reservas Choquequirao v2.0 - entorno local
+#
+# Arranque por defecto:
+#   mariadb (healthy) -> keycloak (healthy) -> backend -> frontend
+#
+# Perfil de calidad (opcional):
+#   docker compose --profile qa up -d sonarqube
+#   http://localhost:9000  (admin / admin la primera vez)
+# ---------------------------------------------------------------------------
+
+services:
+  # -------------------------------------------------------------------------
+  # Base de datos: MariaDB 11 (negocio + identidad en la misma instancia)
+  # -------------------------------------------------------------------------
+  mariadb:
+    image: mariadb:11.8
+    container_name: choquequirao-mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:-choquequirao_root_2026}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-choquequirao}
+      MARIADB_USER: ${MARIADB_USER:-choquequirao}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:-choquequirao_2026}
+      TZ: ${TZ:-America/Lima}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "${MARIADB_PORT:-3307}:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./mariadb/init.sql:/docker-entrypoint-initdb.d/01-keycloak-db.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - choquequirao-net
+
+  # -------------------------------------------------------------------------
+  # Identidad: Keycloak 26 (realm `choquequirao` importado al arrancar)
+  # -------------------------------------------------------------------------
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: choquequirao-keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      KC_DB: mariadb
+      KC_DB_URL: jdbc:mariadb://mariadb:3306/keycloak
+      KC_DB_USERNAME: ${MARIADB_USER:-choquequirao}
+      KC_DB_PASSWORD: ${MARIADB_PASSWORD:-choquequirao_2026}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: "8080"
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8081}
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_LOG_LEVEL: INFO
+      TZ: ${TZ:-America/Lima}
+    ports:
+      - "${KEYCLOAK_PORT:-8081}:8080"
+    volumes:
+      - ./keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "{ printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep 'HTTP/1.0 200'; } 0<>/dev/tcp/127.0.0.1/9000"
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 60s
+    networks:
+      - choquequirao-net
+
+  # -------------------------------------------------------------------------
+  # API REST: Spring Boot 3.5 (Java 21)
+  # -------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: choquequirao/backend:2.0.0
+    container_name: choquequirao-backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: mariadb
+      DB_PORT: "3306"
+      DB_NAME: ${MARIADB_DATABASE:-choquequirao}
+      DB_USER: ${MARIADB_USER:-choquequirao}
+      DB_PASSWORD: ${MARIADB_PASSWORD:-choquequirao_2026}
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8081}/realms/choquequirao
+      KEYCLOAK_JWK_URI: http://keycloak:8080/realms/choquequirao/protocol/openid-connect/certs
+      CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-4200},http://localhost
+      TZ: ${TZ:-America/Lima}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 45s
+    networks:
+      - choquequirao-net
+
+  # -------------------------------------------------------------------------
+  # SPA: Angular 22 servida por Nginx (proxy /api -> backend)
+  # -------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: choquequirao/frontend:2.0.0
+    container_name: choquequirao-frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-4200}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz | grep -q ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - choquequirao-net
+
+  # -------------------------------------------------------------------------
+  # Perfil `qa`: SonarQube + PostgreSQL (análisis estático y cobertura)
+  # Solo se levanta explícitamente con --profile qa.
+  # -------------------------------------------------------------------------
+  sonar-db:
+    image: postgres:17-alpine
+    container_name: choquequirao-sonar-db
+    profiles: ["qa"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${SONAR_DB_NAME:-sonarqube}
+      POSTGRES_USER: ${SONAR_DB_USER:-sonarqube}
+      POSTGRES_PASSWORD: ${SONAR_DB_PASSWORD:-sonarqube_2026}
+      TZ: ${TZ:-America/Lima}
+    volumes:
+      - sonar_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - choquequirao-net
+
+  sonarqube:
+    image: sonarqube:lts-community
+    container_name: choquequirao-sonarqube
+    profiles: ["qa"]
+    restart: unless-stopped
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonar-db:5432/${SONAR_DB_NAME:-sonarqube}
+      SONAR_JDBC_USERNAME: ${SONAR_DB_USER:-sonarqube}
+      SONAR_JDBC_PASSWORD: ${SONAR_DB_PASSWORD:-sonarqube_2026}
+      # Solo para laboratorio local (Docker Desktop). En Linux/CI se ajusta
+      # vm.max_map_count=262144 en el host en lugar de desactivar el chequeo.
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+      TZ: ${TZ:-America/Lima}
+    ports:
+      - "${SONAR_PORT:-9000}:9000"
+    volumes:
+      - sonar_data:/opt/sonarqube/data
+      - sonar_extensions:/opt/sonarqube/extensions
+      - sonar_logs:/opt/sonarqube/logs
+    depends_on:
+      sonar-db:
+        condition: service_healthy
+    ulimits:
+      nofile:
+        soft: 131072
+        hard: 131072
+    networks:
+      - choquequirao-net
+
+volumes:
+  mariadb_data:
+    name: choquequirao-mariadb-data
+  sonar_db_data:
+    name: choquequirao-sonar-db-data
+  sonar_data:
+    name: choquequirao-sonar-data
+  sonar_extensions:
+    name: choquequirao-sonar-extensions
+  sonar_logs:
+    name: choquequirao-sonar-logs
+
+networks:
+  choquequirao-net:
+    name: choquequirao-net
+    driver: bridge

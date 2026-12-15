@@ -1,0 +1,50 @@
+# Entorno
+.env
+.env.local
+
+# Java / Maven
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.properties.bak
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+npm-debug.log*
+yarn-error.log*
+
+# Cobertura y calidad
+coverage/
+lcov.info
+.sonar/
+.scannerwork/
+
+# Resultados crudos de pruebas K6 (el resumen va en docs/REPORTE_K6.md)
+k6/results/
+
+# Volúmenes locales (si se montan en disco)
+mariadb/data/
+sonarqube/data/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
+.apt_generated
+.sts4-cache
+
+# SO
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
