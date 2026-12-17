@@ -111,10 +111,21 @@ Proyecto del curso/
 │   └── init.sql                # crea el schema `keycloak` y grants
 ├── k6/                         # Fase 4: smoke, load, stress y reportes
 ├── .github/workflows/          # Fase 4: backend-ci.yml, frontend-ci.yml
+├── .teamcity/
+│   └── settings.kts            # Pipeline CI/CD en Kotlin DSL (backend + frontend)
+├── teamcity/                   # Servidor + agente de TeamCity (Docker)
+│   ├── docker-compose.yml
+│   └── agent/Dockerfile
+├── deploy/
+│   └── azure/cloud-init.yaml    # Docker/Git listos al crear la VM
 ├── docs/
-│   └── ESTRUCTURA.md           # estructura objetivo y mapa de migración
+│   ├── ESTRUCTURA.md           # estructura objetivo y mapa de migración
+│   ├── TEAMCITY.md             # guía de la implementación CI/CD
+│   └── DESPLIEGUE_AZURE.md      # despliegue en la nube (Azure for Students)
 ├── docker-compose.yml          # local + perfil `qa` (SonarQube)
+├── docker-compose.prod.yml     # despliegue en VM (Azure for Students)
 ├── .env.example
+├── .env.prod.example
 └── README.md
 ```
 
@@ -368,7 +379,10 @@ datos en JSON.
   - Scripts K6 de smoke/load/stress y **reporte detallado**: `k6/` y
     `docs/REPORTE_K6.md` ✅.
   - `backend-ci.yml` / `frontend-ci.yml` con Quality Gate.
-  - `docker-compose.prod.yml` y guía AWS/Azure + No-IP.
+  - Pipeline de TeamCity (`BackendCI`, `FrontendCI`, `CICompleto`) con guía
+    [`docs/TEAMCITY.md`](docs/TEAMCITY.md) ✅.
+  - `docker-compose.prod.yml` y guía de despliegue en Azure for Students
+    ([`docs/DESPLIEGUE_AZURE.md`](docs/DESPLIEGUE_AZURE.md)) ✅.
 
   > **Fase 4 (avanzada el 2026-12-01):** escaneos `sonar-scanner` (backend y
   > frontend) con **EXECUTION SUCCESS**, **0 issues abiertos**, Quality Gates **OK**;
@@ -420,4 +434,37 @@ k6 run k6/load/load.js        # carga sostenida (5 VUs)
 k6 run k6/stress/stress.js    # estrés (10 -> 30 -> 50 VUs)
 
 # Reporte detallado: docs/REPORTE_K6.md
+```
+
+---
+
+## 11. CI/CD con TeamCity
+
+La pipeline está versionada como código en [`.teamcity/settings.kts`](.teamcity/settings.kts):
+
+| Build configuration | Qué hace |
+|---|---|
+| `BackendCI` | `mvn -B clean verify` (127 tests, JaCoCo) + artefactos (Surefire, cobertura, JAR) |
+| `FrontendCI` | `npm ci` + tests con cobertura `lcov` + `ng build` + artefactos (`coverage`, `dist`) |
+| `CICompleto` | Build compuesta con dependencias snapshot a backend y frontend |
+
+Arranque local del servidor y del agente (Docker):
+
+```bash
+cd teamcity
+docker compose up -d --build     # http://localhost:8111
+```
+
+La guía completa (instalación, conexión del repositorio, Versioned Settings,
+autorización del agente, guion de sustentación y preguntas frecuentes) está en
+[`docs/TEAMCITY.md`](docs/TEAMCITY.md).
+
+### Despliegue en la nube (Azure for Students)
+
+Guía paso a paso: [`docs/DESPLIEGUE_AZURE.md`](docs/DESPLIEGUE_AZURE.md).
+Resumen en la VM:
+
+```bash
+cp .env.prod.example .env.prod   # editar PUBLIC_HOST y contraseñas
+docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
 ```

@@ -1,0 +1,18 @@
+#cloud-config
+# ---------------------------------------------------------------------------
+# cloud-init para la VM Ubuntu de Azure (o cualquier Ubuntu con Docker).
+#
+# Al crear la VM en Azure: Advanced -> Custom data -> pegar este archivo.
+# Deja Docker y Git instalados y el usuario azureuser habilitado para Docker.
+# ---------------------------------------------------------------------------
+package_update: true
+packages:
+  - ca-certificates
+  - curl
+  - git
+
+runcmd:
+  - curl -fsSL https://get.docker.com | sh
+  - usermod -aG docker azureuser
+  - systemctl enable --now docker
+  - timedatectl set-timezone America/Lima

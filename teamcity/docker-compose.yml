@@ -1,0 +1,49 @@
+# ---------------------------------------------------------------------------
+# TeamCity (servidor + agente) para Reservas Choquequirao
+#
+#   docker compose up -d --build
+#   http://localhost:8111
+#
+# Este compose es INDEPENDIENTE del stack de la aplicación
+# (docker-compose.yml en la raíz del repositorio).
+# ---------------------------------------------------------------------------
+name: teamcity-choquequirao
+
+services:
+  teamcity-server:
+    image: jetbrains/teamcity-server:2026.3.1
+    container_name: teamcity-server
+    restart: unless-stopped
+    ports:
+      - "8111:8111"
+    environment:
+      TZ: ${TZ:-America/Lima}
+      # Memoria del servidor (recomendado 2 GB en Docker Desktop).
+      TEAMCITY_SERVER_MEM_OPTS: "-Xmx2g"
+    volumes:
+      - teamcity_server_datadir:/data/teamcity_server/datadir
+      - teamcity_server_logs:/opt/teamcity/logs
+
+  teamcity-agent:
+    build:
+      context: ./agent
+      dockerfile: Dockerfile
+    container_name: teamcity-agent
+    restart: unless-stopped
+    environment:
+      # URL interna: el agente habla con el servidor dentro de la red Docker.
+      SERVER_URL: http://teamcity-server:8111
+      AGENT_NAME: choquequirao-agent
+      TZ: ${TZ:-America/Lima}
+    depends_on:
+      - teamcity-server
+    volumes:
+      - teamcity_agent_conf:/data/teamcity_agent/conf
+
+volumes:
+  teamcity_server_datadir:
+    name: teamcity-server-datadir
+  teamcity_server_logs:
+    name: teamcity-server-logs
+  teamcity_agent_conf:
+    name: teamcity-agent-conf

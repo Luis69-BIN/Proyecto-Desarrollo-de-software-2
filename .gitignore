@@ -1,6 +1,7 @@
 # Entorno
 .env
 .env.local
+.env.prod
 
 # Java / Maven
 target/
@@ -22,6 +23,9 @@ coverage/
 lcov.info
 .sonar/
 .scannerwork/
+
+# TeamCity (salida local del generador de Kotlin DSL)
+.teamcity/target/
 
 # Resultados crudos de pruebas K6 (el resumen va en docs/REPORTE_K6.md)
 k6/results/

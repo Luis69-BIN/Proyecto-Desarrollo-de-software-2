@@ -1,0 +1,186 @@
+# ---------------------------------------------------------------------------
+# Reservas Choquequirao - despliegue en una VM (Azure for Students / cualquier
+# servidor Linux con Docker).
+#
+# Uso:
+#   cp .env.prod.example .env.prod
+#   # editar .env.prod (PUBLIC_HOST y contraseñas)
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
+#
+# Diferencias con el compose local:
+#   * PUBLIC_HOST (IP pública o DNS de la VM) parametriza Keycloak, CORS y el
+#     frontend; no hay URLs localhost cableadas.
+#   * MariaDB no se expone a Internet.
+#   * El realm de Keycloak se genera al arrancar con las URLs públicas y
+#     sslRequired=none (HTTP sin TLS: solo para demo académica).
+# ---------------------------------------------------------------------------
+name: reservas-choquequirao-prod
+
+services:
+  # -------------------------------------------------------------------------
+  # Genera el realm de Keycloak con las URLs de la VM.
+  # Se ejecuta una vez por arranque y escribe en el volumen keycloak_import.
+  # -------------------------------------------------------------------------
+  realm-init:
+    image: alpine:3.22
+    container_name: choquequirao-realm-init
+    restart: "no"
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Define PUBLIC_HOST en .env.prod}
+    volumes:
+      - ./keycloak/realm-export.json:/source/realm-export.json:ro
+      - keycloak_import:/dest
+    command:
+      - /bin/sh
+      - -c
+      - |
+        sed \
+          -e "s|http://localhost:4200|http://$${PUBLIC_HOST}|g" \
+          -e "s|http://localhost:8081|http://$${PUBLIC_HOST}:8081|g" \
+          -e "s|http://localhost|http://$${PUBLIC_HOST}|g" \
+          -e 's|"sslRequired": "external"|"sslRequired": "none"|' \
+          /source/realm-export.json > /dest/realm-export.json
+        echo "Realm generado para http://$${PUBLIC_HOST}"
+
+  # -------------------------------------------------------------------------
+  # Base de datos (negocio + identidad). Solo accesible en la red interna.
+  # -------------------------------------------------------------------------
+  mariadb:
+    image: mariadb:11.8
+    container_name: choquequirao-mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Define MARIADB_ROOT_PASSWORD}
+      MARIADB_DATABASE: ${MARIADB_DATABASE:-choquequirao}
+      MARIADB_USER: ${MARIADB_USER:-choquequirao}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Define MARIADB_PASSWORD}
+      TZ: ${TZ:-America/Lima}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./mariadb/init.sql:/docker-entrypoint-initdb.d/01-keycloak-db.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - choquequirao-net
+
+  # -------------------------------------------------------------------------
+  # Keycloak. Se publica en :8081 para que el navegador del visitante llegue.
+  # -------------------------------------------------------------------------
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: choquequirao-keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Define KEYCLOAK_ADMIN_PASSWORD}
+      KC_DB: mariadb
+      KC_DB_URL: jdbc:mariadb://mariadb:3306/keycloak
+      KC_DB_USERNAME: ${MARIADB_USER:-choquequirao}
+      KC_DB_PASSWORD: ${MARIADB_PASSWORD}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: "8080"
+      KC_HOSTNAME: http://${PUBLIC_HOST}:8081
+      KC_HEALTH_ENABLED: "true"
+      KC_LOG_LEVEL: INFO
+      TZ: ${TZ:-America/Lima}
+    ports:
+      - "8081:8080"
+    volumes:
+      - keycloak_import:/opt/keycloak/data/import:ro
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      realm-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - "{ printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep 'HTTP/1.0 200'; } 0<>/dev/tcp/127.0.0.1/9000"
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 90s
+    networks:
+      - choquequirao-net
+
+  # -------------------------------------------------------------------------
+  # API REST Spring Boot. Se publica :8080 para poder mostrar Swagger.
+  # -------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: choquequirao/backend:2.0.0
+    container_name: choquequirao-backend
+    restart: unless-stopped
+    environment:
+      DB_HOST: mariadb
+      DB_PORT: "3306"
+      DB_NAME: ${MARIADB_DATABASE:-choquequirao}
+      DB_USER: ${MARIADB_USER:-choquequirao}
+      DB_PASSWORD: ${MARIADB_PASSWORD}
+      KEYCLOAK_ISSUER_URI: http://${PUBLIC_HOST}:8081/realms/choquequirao
+      KEYCLOAK_JWK_URI: http://keycloak:8080/realms/choquequirao/protocol/openid-connect/certs
+      CORS_ORIGINS: http://${PUBLIC_HOST}
+      TZ: ${TZ:-America/Lima}
+    ports:
+      - "8080:8080"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    networks:
+      - choquequirao-net
+
+  # -------------------------------------------------------------------------
+  # SPA Angular servida por Nginx en el puerto 80. El build recibe la URL
+  # pública de Keycloak como build arg.
+  # -------------------------------------------------------------------------
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        KEYCLOAK_URL: http://${PUBLIC_HOST}:8081
+    image: choquequirao/frontend:2.0.0
+    container_name: choquequirao-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz | grep -q ok"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - choquequirao-net
+
+volumes:
+  mariadb_data:
+    name: choquequirao-prod-mariadb-data
+  keycloak_import:
+    name: choquequirao-prod-keycloak-import
+
+networks:
+  choquequirao-net:
+    name: choquequirao-prod-net
+    driver: bridge
