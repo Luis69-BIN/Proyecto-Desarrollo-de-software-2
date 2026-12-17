@@ -4,7 +4,7 @@ Guía para publicar **Reservas Choquequirao** (frontend + backend + Keycloak +
 MariaDB) en una máquina virtual de Azure usando Docker Compose.
 
 > Objetivo académico: que el docente y tus compañeros puedan abrir la
-> aplicación desde un navegador con la IP pública de la VM.
+> aplicación desde un navegador con una URL HTTPS pública.
 
 ---
 
@@ -12,20 +12,21 @@ MariaDB) en una máquina virtual de Azure usando Docker Compose.
 
 ```mermaid
 flowchart LR
-    U[Navegador<br/>http://IP] --> F[Nginx + Angular<br/>:80]
+    U[Navegador<br/>https://app...] --> C[Caddy<br/>HTTPS 443]
+    C --> F[Nginx + Angular]
+    C -->|login| K[Keycloak]
     F -->|/api| B[Spring Boot<br/>:8080]
     B -->|JDBC| M[(MariaDB<br/>solo red interna)]
-    B -->|JWKS interno| K[Keycloak<br/>:8081]
+    B -->|JWKS interno| K
     K -->|JDBC| M
-    U -->|login| K
 ```
 
 | Puerto público | Servicio | Para qué |
 |---|---|---|
 | 22 | SSH | Administrar la VM |
-| 80 | Frontend | Aplicación Angular |
-| 8080 | Backend | Swagger UI / API directa |
-| 8081 | Keycloak | Login de la SPA |
+| 80 | Caddy | Desafío ACME y redirección a HTTPS |
+| 443 | Caddy | Aplicación y Keycloak por HTTPS |
+| 8080 | Backend | Swagger UI / API directa (HTTP) |
 
 MariaDB **no** se expone a Internet.
 
@@ -65,10 +66,10 @@ En <https://portal.azure.com>:
 | Subscription | Azure for Students |
 | Resource group | *Create new*: `rg-choquequirao` |
 | Virtual machine name | `vm-choquequirao` |
-| Region | la más cercana con `B2s` disponible (p. ej. East US o Brazil South) |
+| Region | la más cercana con disponibilidad (Chile Central para Perú; si no hay cupo, East US o Brazil South) |
 | Availability options | No infrastructure redundancy required |
 | Image | **Ubuntu Server 24.04 LTS - x64 Gen2** |
-| Size | **Standard_B2s** (2 vCPU, 4 GiB) |
+| Size | **Standard_B2als_v2** o **Standard_B2s** (2 vCPU, 4 GiB) |
 | Authentication type | SSH public key |
 | Username | `azureuser` |
 | SSH public key source | Generate new key pair |
@@ -95,23 +96,23 @@ de la página de la VM.
 
 ## 5. Abrir los puertos
 
-La VM ya tiene 22 y 80. Faltan 8080 y 8081:
+La VM ya tiene 22 y 80. Faltan 443 (HTTPS) y 8080 (Swagger):
 
 1. VM → **Networking → Add inbound port rule**.
 2. Completa:
 
 | Campo | Valor |
 |---|---|
-| Destination port ranges | `8080,8081` |
+| Destination port ranges | `443,8080` |
 | Protocol | TCP |
 | Source | Any |
 | Action | Allow |
 | Priority | `310` (cualquiera libre) |
 | Name | `Allow-app-ports` |
 
-> Ojo con la seguridad: esto deja Keycloak y la API visibles desde Internet.
-> Es aceptable para una demo con usuarios de prueba; en un sistema real se
-> usa HTTPS y reverse proxy.
+> Caddy necesita el puerto 80 para emitir el certificado de Let's Encrypt y el
+> 443 para servir la aplicación con HTTPS. Keycloak ya no se expone directo:
+> sale por `https://auth...` a través de Caddy.
 
 ---
 
@@ -163,14 +164,21 @@ Valores importantes:
 
 | Variable | Qué poner |
 |---|---|
-| `PUBLIC_HOST` | IP pública de la VM (sin `http://`), o el DNS de Azure |
+| `FRONTEND_URL` | URL pública de la app: `https://app.IP.sslip.io` (o tu dominio) |
+| `KEYCLOAK_URL` | URL pública de Keycloak: `https://auth.IP.sslip.io` (o tu dominio) |
 | `MARIADB_ROOT_PASSWORD` | Contraseña fuerte inventada |
 | `MARIADB_PASSWORD` | Contraseña fuerte inventada |
 | `KEYCLOAK_ADMIN_PASSWORD` | Contraseña fuerte inventada |
 | `MARIADB_USER` | Déjalo en `choquequirao` (si lo cambias, ajusta `mariadb/init.sql`) |
 
-`PUBLIC_HOST` es la pieza clave: de ahí salen la URL de Keycloak, el CORS del
-backend y la URL que se compila dentro del frontend.
+`FRONTEND_URL` y `KEYCLOAK_URL` son la pieza clave: de ahí salen la URL de
+Keycloak, el CORS del backend, las redirect URIs del realm y la URL que se
+compila dentro del frontend.
+
+> **Sin dominio propio:** usa `sslip.io`, que resuelve cualquier subdominio con
+> la IP embebida, p. ej. `https://app.57.156.68.85.sslip.io` y
+> `https://auth.57.156.68.85.sslip.io`. Caddy obtiene el certificado HTTPS solo.
+> Con un dominio real, simplemente apunta su DNS a la IP de la VM.
 
 ---
 
@@ -196,9 +204,9 @@ Espera hasta que `keycloak` y `backend` estén `healthy`.
 
 | Qué | URL |
 |---|---|
-| Aplicación | `http://IP_PUBLICA` |
+| Aplicación | `https://app.IP.sslip.io` |
+| Consola Keycloak | `https://auth.IP.sslip.io` |
 | Swagger UI | `http://IP_PUBLICA:8080/swagger-ui.html` |
-| Consola Keycloak | `http://IP_PUBLICA:8081` |
 
 Usuarios de la aplicación:
 
@@ -207,7 +215,7 @@ Usuarios de la aplicación:
 | `admin` | `Admin123*` | ADMIN |
 | `recepcionista` | `Recepcion123*` | RECEPCIONISTA |
 
-La consola de Keycloak (`:8081`) usa el administrador de `.env.prod`
+La consola de Keycloak (`https://auth...`) usa el administrador de `.env.prod`
 (`KEYCLOAK_ADMIN` / `KEYCLOAK_ADMIN_PASSWORD`), que no es lo mismo que los
 usuarios de la aplicación.
 
@@ -217,11 +225,12 @@ usuarios de la aplicación.
 
 | Servicio | Qué hace |
 |---|---|
-| `realm-init` | Genera el realm de Keycloak con `PUBLIC_HOST`, `sslRequired=none` y las redirect URIs correctas |
+| `realm-init` | Genera el realm de Keycloak con `FRONTEND_URL`/`KEYCLOAK_URL`, `sslRequired=none` y las redirect URIs correctas |
 | `mariadb` | Base de datos interna (sin puerto público) |
-| `keycloak` | Identidad, expuesta en `:8081` |
+| `keycloak` | Identidad; Caddy lo publica en `https://auth...` |
 | `backend` | Spring Boot, `:8080`, valida el JWT contra Keycloak |
-| `frontend` | Nginx + Angular, `:80`; el build recibe `KEYCLOAK_URL` como argumento |
+| `frontend` | Nginx + Angular; el build recibe `KEYCLOAK_URL` como argumento |
+| `caddy` | Reverse proxy con HTTPS automático en 80/443 |
 
 ---
 
@@ -245,9 +254,9 @@ docker compose --env-file .env.prod -f docker-compose.prod.yml down
 docker compose --env-file .env.prod -f docker-compose.prod.yml down -v
 ```
 
-> Si cambias `PUBLIC_HOST` después del primer arranque, el realm ya está
-> guardado en MariaDB con las URLs antiguas: actualiza el cliente en la consola
-> de Keycloak o haz `down -v` para reiniciar desde cero.
+> Si cambias `FRONTEND_URL` o `KEYCLOAK_URL` después del primer arranque, el
+> realm ya está guardado en MariaDB con las URLs antiguas: actualiza el cliente
+> en la consola de Keycloak o haz `down -v` para reiniciar desde cero.
 
 ---
 
@@ -258,8 +267,8 @@ apagas cuando no la usas, el crédito rinde mucho más.
 
 - Portal → VM → **Stop** (queda *deallocated*: deja de cobrarse el cómputo).
 - El disco sigue costando unos centavos al mes.
-- Si la IP pública es dinámica, puede cambiar al volver a encenderla. Por eso
-  conviene el **DNS name label** o una IP estática.
+- Usa una **IP estática** (o DNS name label) para que la URL no cambie al
+  volver a encenderla.
 
 ---
 
@@ -267,13 +276,15 @@ apagas cuando no la usas, el crédito rinde mucho más.
 
 | Síntoma | Causa / solución |
 |---|---|
-| La web no carga | VM encendida, puerto 80 abierto en NSG, `docker compose ps` en verde |
-| `Invalid parameter: redirect_uri` en Keycloak | `PUBLIC_HOST` cambió después del primer arranque. Edita el cliente en Keycloak o `down -v` |
+| La web no carga | VM encendida, puertos 80/443 abiertos en NSG, `docker compose ps` en verde |
+| `Web Crypto API is not available` | Estás sirviendo la app por HTTP: usa HTTPS (Caddy) o `localhost` |
+| Caddy no obtiene el certificado | El puerto 80 debe estar abierto y el DNS (`app...sslip.io`) debe resolver a la VM |
+| `Invalid parameter: redirect_uri` en Keycloak | `FRONTEND_URL`/`KEYCLOAK_URL` cambiaron después del primer arranque. Edita el cliente en Keycloak o `down -v` |
 | Login en bucle | El frontend se compiló con otra URL de Keycloak: corrige `.env.prod` y `up -d --build` |
-| `401 Unauthorized` en la API | Issuer distinto: revisa `PUBLIC_HOST` y `KC_HOSTNAME` |
+| `401 Unauthorized` en la API | Issuer distinto: revisa `KEYCLOAK_URL` y `KC_HOSTNAME` |
 | `permission denied ... docker.sock` | Cierra SSH y vuelve a entrar, o `sudo usermod -aG docker $USER` |
 | SSH pide permisos de clave | Aplica el `icacls` del paso 6 |
-| El build se queda sin memoria | Usa Standard_B2s (4 GB) o más |
+| El build se queda sin memoria | Usa una VM de 4 GB o más |
 | `port 80 is already in use` | Hay otro nginx/apache en la VM: `sudo systemctl stop apache2 nginx` |
 | Azure no deja crear la VM | Prueba otra región o tamaño dentro de la suscripción de estudiante |
 
@@ -281,9 +292,10 @@ apagas cuando no la usas, el crédito rinde mucho más.
 
 ## 14. Notas de seguridad (para la sustentación)
 
-- Este despliegue es **HTTP sin TLS**, pensado para demo académica.
-- Las contraseñas viajan sin cifrar: no uses datos reales.
-- Para un entorno real: dominio + HTTPS (Caddy/Traefik/Let's Encrypt),
-  Keycloak en modo producción, `sslRequired=external`, contraseñas fuertes y
-  backups de MariaDB.
+- El tráfico web va cifrado con **HTTPS** (certificado de Let's Encrypt vía
+  Caddy), pero Swagger en `:8080` sigue en HTTP.
+- Las contraseñas de los servicios están en `.env.prod` dentro de la VM.
+- El realm usa `sslRequired=none` solo para simplificar la demo; en un entorno
+  real: `sslRequired=external`, Keycloak en modo producción, contraseñas
+  fuertes y backups de MariaDB.
 - `.env.prod` no se versiona (está en `.gitignore`).

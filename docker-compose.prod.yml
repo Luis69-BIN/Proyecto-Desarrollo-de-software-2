@@ -4,29 +4,31 @@
 #
 # Uso:
 #   cp .env.prod.example .env.prod
-#   # editar .env.prod (PUBLIC_HOST y contraseñas)
+#   # editar .env.prod (URLs públicas y contraseñas)
 #   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
 #
 # Diferencias con el compose local:
-#   * PUBLIC_HOST (IP pública o DNS de la VM) parametriza Keycloak, CORS y el
-#     frontend; no hay URLs localhost cableadas.
+#   * Caddy publica 80/443 con HTTPS automático (Let's Encrypt) para el
+#     frontend y Keycloak; los contenedores internos hablan HTTP.
+#   * FRONTEND_URL y KEYCLOAK_URL parametrizan Keycloak, CORS y el frontend;
+#     no hay URLs localhost cableadas.
 #   * MariaDB no se expone a Internet.
-#   * El realm de Keycloak se genera al arrancar con las URLs públicas y
-#     sslRequired=none (HTTP sin TLS: solo para demo académica).
+#   * El realm de Keycloak se genera al arrancar con las URLs públicas.
 # ---------------------------------------------------------------------------
 name: reservas-choquequirao-prod
 
 services:
   # -------------------------------------------------------------------------
-  # Genera el realm de Keycloak con las URLs de la VM.
-  # Se ejecuta una vez por arranque y escribe en el volumen keycloak_import.
+  # Genera el realm de Keycloak con las URLs públicas.
+  # Se ejecuta en cada arranque y escribe en el volumen keycloak_import.
   # -------------------------------------------------------------------------
   realm-init:
     image: alpine:3.22
     container_name: choquequirao-realm-init
     restart: "no"
     environment:
-      PUBLIC_HOST: ${PUBLIC_HOST:?Define PUBLIC_HOST en .env.prod}
+      FRONTEND_URL: ${FRONTEND_URL:?Define FRONTEND_URL en .env.prod}
+      KEYCLOAK_URL: ${KEYCLOAK_URL:?Define KEYCLOAK_URL en .env.prod}
     volumes:
       - ./keycloak/realm-export.json:/source/realm-export.json:ro
       - keycloak_import:/dest
@@ -35,12 +37,12 @@ services:
       - -c
       - |
         sed \
-          -e "s|http://localhost:4200|http://$${PUBLIC_HOST}|g" \
-          -e "s|http://localhost:8081|http://$${PUBLIC_HOST}:8081|g" \
-          -e "s|http://localhost|http://$${PUBLIC_HOST}|g" \
+          -e "s|http://localhost:4200|$${FRONTEND_URL}|g" \
+          -e "s|http://localhost:8081|$${KEYCLOAK_URL}|g" \
+          -e "s|http://localhost|$${FRONTEND_URL}|g" \
           -e 's|"sslRequired": "external"|"sslRequired": "none"|' \
           /source/realm-export.json > /dest/realm-export.json
-        echo "Realm generado para http://$${PUBLIC_HOST}"
+        echo "Realm generado para $${FRONTEND_URL} (auth: $${KEYCLOAK_URL})"
 
   # -------------------------------------------------------------------------
   # Base de datos (negocio + identidad). Solo accesible en la red interna.
@@ -71,7 +73,7 @@ services:
       - choquequirao-net
 
   # -------------------------------------------------------------------------
-  # Keycloak. Se publica en :8081 para que el navegador del visitante llegue.
+  # Keycloak. Solo Caddy lo publica (https://auth...).
   # -------------------------------------------------------------------------
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
@@ -87,12 +89,11 @@ services:
       KC_DB_PASSWORD: ${MARIADB_PASSWORD}
       KC_HTTP_ENABLED: "true"
       KC_HTTP_PORT: "8080"
-      KC_HOSTNAME: http://${PUBLIC_HOST}:8081
+      KC_HOSTNAME: ${KEYCLOAK_URL}
+      KC_PROXY_HEADERS: xforwarded
       KC_HEALTH_ENABLED: "true"
       KC_LOG_LEVEL: INFO
       TZ: ${TZ:-America/Lima}
-    ports:
-      - "8081:8080"
     volumes:
       - keycloak_import:/opt/keycloak/data/import:ro
     depends_on:
@@ -127,9 +128,9 @@ services:
       DB_NAME: ${MARIADB_DATABASE:-choquequirao}
       DB_USER: ${MARIADB_USER:-choquequirao}
       DB_PASSWORD: ${MARIADB_PASSWORD}
-      KEYCLOAK_ISSUER_URI: http://${PUBLIC_HOST}:8081/realms/choquequirao
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_URL}/realms/choquequirao
       KEYCLOAK_JWK_URI: http://keycloak:8080/realms/choquequirao/protocol/openid-connect/certs
-      CORS_ORIGINS: http://${PUBLIC_HOST}
+      CORS_ORIGINS: ${FRONTEND_URL}
       TZ: ${TZ:-America/Lima}
     ports:
       - "8080:8080"
@@ -148,20 +149,18 @@ services:
       - choquequirao-net
 
   # -------------------------------------------------------------------------
-  # SPA Angular servida por Nginx en el puerto 80. El build recibe la URL
-  # pública de Keycloak como build arg.
+  # SPA Angular servida por Nginx (solo red interna; Caddy la publica).
+  # El build recibe la URL pública de Keycloak como build arg.
   # -------------------------------------------------------------------------
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
       args:
-        KEYCLOAK_URL: http://${PUBLIC_HOST}:8081
+        KEYCLOAK_URL: ${KEYCLOAK_URL}
     image: choquequirao/frontend:2.0.0
     container_name: choquequirao-frontend
     restart: unless-stopped
-    ports:
-      - "80:80"
     depends_on:
       backend:
         condition: service_healthy
@@ -174,11 +173,38 @@ services:
     networks:
       - choquequirao-net
 
+  # -------------------------------------------------------------------------
+  # Reverse proxy con HTTPS automático (Let's Encrypt) en 80/443.
+  # -------------------------------------------------------------------------
+  caddy:
+    image: caddy:2.10-alpine
+    container_name: choquequirao-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      FRONTEND_URL: ${FRONTEND_URL}
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - keycloak
+    networks:
+      - choquequirao-net
+
 volumes:
   mariadb_data:
     name: choquequirao-prod-mariadb-data
   keycloak_import:
     name: choquequirao-prod-keycloak-import
+  caddy_data:
+    name: choquequirao-prod-caddy-data
+  caddy_config:
+    name: choquequirao-prod-caddy-config
 
 networks:
   choquequirao-net:

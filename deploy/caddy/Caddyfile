@@ -1,0 +1,14 @@
+# Reverse proxy con HTTPS automático.
+# Las direcciones salen de .env.prod (FRONTEND_URL y KEYCLOAK_URL), por
+# ejemplo: https://app.57.156.68.85.sslip.io
+#
+# Caddy obtiene y renueva el certificado de Let's Encrypt solo, usando el
+# puerto 80 para el desafío ACME.
+
+{$FRONTEND_URL} {
+	reverse_proxy frontend:80
+}
+
+{$KEYCLOAK_URL} {
+	reverse_proxy keycloak:8080
+}
